@@ -230,7 +230,9 @@ func releaseURLFromEnv(getenv func(string) string, version string) string {
 	if strings.Contains(repositoryURL, "/releases/") {
 		return repositoryURL
 	}
-	return strings.TrimRight(repositoryURL, "/") + "/releases/tag/" + version
+	// SEMREL_VERSION is the bare version; the git tag (and thus the release URL) keeps the prefix.
+	tag := firstNonEmpty(strings.TrimSpace(getenv("SEMREL_TAG_NAME")), version)
+	return strings.TrimRight(repositoryURL, "/") + "/releases/tag/" + tag
 }
 
 func maskWebhookURL(raw string) string {
