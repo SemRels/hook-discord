@@ -206,6 +206,14 @@ func TestReleaseURLFromEnv(t *testing.T) {
 	require.Equal(t, "v1.2.3", firstNonEmpty("", " v1.2.3 "))
 }
 
+func TestReleaseURLFromEnvUsesPrefixedTagName(t *testing.T) {
+	getenv := env(map[string]string{
+		"SEMREL_PLUGIN_REPOSITORY": "SemRels/updater-ai-plugin",
+		"SEMREL_TAG_NAME":          "v0.1.1",
+	})
+	require.Equal(t, "https://github.com/SemRels/updater-ai-plugin/releases/tag/v0.1.1", releaseURLFromEnv(getenv, "0.1.1"))
+}
+
 func env(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
 }
