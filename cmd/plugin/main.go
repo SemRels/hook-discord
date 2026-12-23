@@ -10,15 +10,21 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	plugin "github.com/SemRels/hook-discord/internal/plugin"
+	"github.com/SemRels/semrel-api/sdk"
 )
 
-const pluginSchemaVersion = 1
+const (
+	pluginName          = "hook-discord"
+	pluginSchemaVersion = 1
+)
+
+// version is set at build time via -ldflags "-X main.version=...".
+var version = "dev"
 
 type notifier interface {
 	BuildPayload(plugin.ReleaseNotification) plugin.WebhookPayload
@@ -30,9 +36,13 @@ var newNotifier = func(cfg plugin.DiscordConfig) notifier {
 }
 
 func main() {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	os.Exit(run(ctx, os.Stdout, os.Stderr, os.Getenv))
+	sdk.Serve(sdk.Plugin{
+		Name:           pluginName,
+		Version:        version,
+		SchemaVersion:  pluginSchemaVersion,
+		SupportsDryRun: true,
+		Hooks:          hooksServer{},
+	})
 }
 
 func run(ctx context.Context, stdout, stderr io.Writer, getenv func(string) string) int {
