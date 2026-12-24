@@ -9,12 +9,10 @@
 Posts a release announcement to Discord using a webhook.
 
 This plugin is distributed as the standalone Go binary
-`semrel-plugin-hook-discord`. Semrel executes the binary as a subprocess,
-provides plugin configuration through `SEMREL_PLUGIN_*` environment variables,
-provides release context through `SEMREL_*` environment variables, reads
-standard output, and treats exit code `0` as success and any non-zero exit code
-as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your
-`$PATH`.
+`semrel-plugin-hook-discord`. semrel starts the binary and talks to it over the
+semrel gRPC plugin protocol (see [Protocol](#protocol)); it runs as a hooks
+plugin (`HooksPlugin.OnSuccess`). Install the binary in `~/.semrel/plugins/` or
+anywhere on your `$PATH`.
 
 ## Installation
 
@@ -67,10 +65,10 @@ plugins:
 
 ## Options
 
-Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
-passes each entry to the plugin as the environment variable shown in the table,
-so you can also set that variable directly (for example in your CI environment)
-instead of using `args`.
+Every option can be set as an entry under `args` in `.semrel.yaml`. You can
+also set the environment variable shown in the table in the environment of the
+semrel process (for example as a CI secret) instead of using `args`; `args`
+take precedence over the environment variable.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
@@ -83,9 +81,12 @@ instead of using `args`.
 | `retry_delay` | `SEMREL_PLUGIN_RETRY_DELAY` | Optional | Delay between retry attempts for transient failures. | `2s` |
 | `contributors_json` | `SEMREL_PLUGIN_CONTRIBUTORS_JSON` | Optional | Legacy contributor JSON payload. `SEMREL_CONTRIBUTORS` is preferred when semrel core provides it. | None |
 
-## `SEMREL_*` release context used
+## Release context used
 
-| Variable | Description |
+semrel sends the release context with every gRPC call. The plugin reads these
+values from that context only, never from the process environment.
+
+| Value | Description |
 | --- | --- |
 | `SEMREL_VERSION` | Resolved release version for the current run. |
 | `SEMREL_TAG_NAME` | Git tag name semrel will create or publish. |
@@ -93,7 +94,28 @@ instead of using `args`.
 | `SEMREL_CHANGELOG` | Generated changelog text for the release. |
 | `SEMREL_CONTRIBUTORS` | Preferred contributor payload for the current release. |
 | `SEMREL_REPOSITORY_URL` | Repository base URL used to derive the release link when needed. |
-| `SEMREL_DRY_RUN` | When `true`, print the payload JSON to stdout instead of sending it. |
+| `SEMREL_DRY_RUN` | When `true`, return the payload JSON as the report (and dry-run summary) instead of sending it. |
+
+## Testing
+
+Call the plugin through semrel to try a configuration without a full release:
+
+```sh
+semrel plugin call ./bin/plugin --phase release --version 1.4.0 --dry-run \
+  --arg discord_webhook_url=https://discord.com/api/webhooks/1234567890/abcdef
+```
+
+`--dry-run` prints the masked payload that would be sent. Drop it to send the
+notification for real.
+
+## Protocol
+
+This plugin speaks only the semrel gRPC plugin protocol
+([ADR-001](https://github.com/SemRels/semrel/blob/main/docs/adr/ADR-001-grpc-plugin-transport.md),
+hashicorp/go-plugin) and requires semrel 0.33.0 or later. The legacy
+env/stdout/exit-code protocol is no longer supported. Running the binary
+directly prints a hint and exits with code 2; `plugin --version` prints the
+plugin version.
 
 ## Example embed
 
